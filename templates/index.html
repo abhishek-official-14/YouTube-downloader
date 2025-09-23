@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>YouTube Downloader Test</title>
+<style>
+  body { font-family: Arial, sans-serif; padding: 20px; background: #f0f0f0; }
+  h1 { color: #333; }
+  input, select, button { margin: 5px 0; padding: 8px; width: 100%; max-width: 400px; }
+  button { cursor: pointer; }
+  .response { margin-top: 15px; color: green; }
+  .error { color: red; }
+</style>
+</head>
+<body>
+
+<h1>YouTube Downloader Test</h1>
+
+<label>Video URL:</label>
+<input type="text" id="url" placeholder="https://www.youtube.com/watch?v=xxxx">
+
+<label>Quality:</label>
+<select id="quality">
+  <option value="720">720p</option>
+  <option value="1080" selected>1080p</option>
+  <option value="1440">1440p</option>
+  <option value="2160">4K (2160p)</option>
+</select>
+
+<button onclick="downloadVideo()">Download Video (MP4)</button>
+<button onclick="downloadAudio()">Download Audio (MP3)</button>
+
+<div class="response" id="response"></div>
+
+<script>
+async function downloadVideo() {
+  const url = document.getElementById('url').value.trim();
+  const quality = document.getElementById('quality').value;
+  const responseDiv = document.getElementById('response');
+  responseDiv.textContent = 'Downloading...';
+
+  if (!url) { responseDiv.textContent = 'Please enter a URL'; responseDiv.className='error'; return; }
+
+  try {
+    const response = await fetch('http://127.0.0.1:5000/download_video', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url, quality })
+    });
+
+    if (!response.ok) {
+      const err = await response.json();
+      responseDiv.textContent = err.error || 'Download failed';
+      responseDiv.className='error';
+      return;
+    }
+
+    const blob = await response.blob();
+    const filename = url.split('v=')[1] + '.mp4';
+    const link = document.createElement('a');
+    link.href = window.URL.createObjectURL(blob);
+    link.download = filename;
+    link.click();
+
+    responseDiv.textContent = 'Download started!';
+    responseDiv.className='response';
+  } catch (err) {
+    responseDiv.textContent = err.message;
+    responseDiv.className='error';
+  }
+}
+
+async function downloadAudio() {
+  const url = document.getElementById('url').value.trim();
+  const responseDiv = document.getElementById('response');
+  responseDiv.textContent = 'Downloading...';
+
+  if (!url) { responseDiv.textContent = 'Please enter a URL'; responseDiv.className='error'; return; }
+
+  try {
+    const response = await fetch('http://127.0.0.1:5000/download_audio', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url })
+    });
+
+    if (!response.ok) {
+      const err = await response.json();
+      responseDiv.textContent = err.error || 'Download failed';
+      responseDiv.className='error';
+      return;
+    }
+
+    const blob = await response.blob();
+    const filename = url.split('v=')[1] + '.mp3';
+    const link = document.createElement('a');
+    link.href = window.URL.createObjectURL(blob);
+    link.download = filename;
+    link.click();
+
+    responseDiv.textContent = 'Download started!';
+    responseDiv.className='response';
+  } catch (err) {
+    responseDiv.textContent = err.message;
+    responseDiv.className='error';
+  }
+}
+</script>
+
+</body>
+</html>
