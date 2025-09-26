@@ -1,112 +1,89 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>YouTube Downloader Test</title>
-<style>
-  body { font-family: Arial, sans-serif; padding: 20px; background: #f0f0f0; }
-  h1 { color: #333; }
-  input, select, button { margin: 5px 0; padding: 8px; width: 100%; max-width: 400px; }
-  button { cursor: pointer; }
-  .response { margin-top: 15px; color: green; }
-  .error { color: red; }
-</style>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>YouTube Video Downloader</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 <body>
+    <div class="container">
+        <h1>YouTube Video Downloader</h1>
+        
+        <!-- Flash messages -->
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                    <div class="alert alert-{{ category }}">{{ message }}</div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
 
-<h1>YouTube Downloader Test</h1>
+        <!-- URL input form -->
+        <form method="POST" action="/get_info" class="url-form">
+            <div class="form-group">
+                <input type="url" name="url" placeholder="Enter YouTube URL" required 
+                       value="{{ url if url else '' }}">
+                <button type="submit">Get Video Info</button>
+            </div>
+        </form>
 
-<label>Video URL:</label>
-<input type="text" id="url" placeholder="https://www.youtube.com/watch?v=xxxx">
+        <!-- Video information -->
+        {% if video_info %}
+        <div class="video-info">
+            <div class="thumbnail">
+                <img src="{{ video_info.thumbnail }}" alt="Thumbnail">
+            </div>
+            <div class="details">
+                <h3>{{ video_info.title }}</h3>
+                <p><strong>Uploader:</strong> {{ video_info.uploader }}</p>
+                <p><strong>Duration:</strong> {{ (video_info.duration // 60)|int }}:{{ "{:02d}".format(video_info.duration % 60) }}</p>
+                <p><strong>Views:</strong> {{ "{:,}".format(video_info.view_count) }}</p>
+            </div>
+        </div>
 
-<label>Quality:</label>
-<select id="quality">
-  <option value="720">720p</option>
-  <option value="1080" selected>1080p</option>
-  <option value="1440">1440p</option>
-  <option value="2160">4K (2160p)</option>
-</select>
+        <!-- Download options -->
+        <form method="POST" action="/download" class="download-form">
+            <input type="hidden" name="url" value="{{ url }}">
+            
+            <div class="form-group">
+                <label>Format:</label>
+                <select name="format" onchange="toggleQualityOptions()">
+                    <option value="mp4">Video (MP4)</option>
+                    <option value="mp3">Audio (MP3)</option>
+                </select>
+            </div>
 
-<button onclick="downloadVideo()">Download Video (MP4)</button>
-<button onclick="downloadAudio()">Download Audio (MP3)</button>
+            <div class="form-group" id="quality-group">
+                <label>Quality:</label>
+                <select name="quality">
+                    <option value="best">Best Quality</option>
+                    <option value="720">720p</option>
+                    <option value="480">480p</option>
+                    <option value="360">360p</option>
+                    <option value="worst">Worst Quality</option>
+                </select>
+            </div>
 
-<div class="response" id="response"></div>
+            <button type="submit" class="download-btn">Download</button>
+        </form>
+        {% endif %}
+    </div>
 
-<script>
-async function downloadVideo() {
-  const url = document.getElementById('url').value.trim();
-  const quality = document.getElementById('quality').value;
-  const responseDiv = document.getElementById('response');
-  responseDiv.textContent = 'Downloading...';
-
-  if (!url) { responseDiv.textContent = 'Please enter a URL'; responseDiv.className='error'; return; }
-
-  try {
-    const response = await fetch('http://127.0.0.1:5000/download_video', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ url, quality })
-    });
-
-    if (!response.ok) {
-      const err = await response.json();
-      responseDiv.textContent = err.error || 'Download failed';
-      responseDiv.className='error';
-      return;
-    }
-
-    const blob = await response.blob();
-    const filename = url.split('v=')[1] + '.mp4';
-    const link = document.createElement('a');
-    link.href = window.URL.createObjectURL(blob);
-    link.download = filename;
-    link.click();
-
-    responseDiv.textContent = 'Download started!';
-    responseDiv.className='response';
-  } catch (err) {
-    responseDiv.textContent = err.message;
-    responseDiv.className='error';
-  }
-}
-
-async function downloadAudio() {
-  const url = document.getElementById('url').value.trim();
-  const responseDiv = document.getElementById('response');
-  responseDiv.textContent = 'Downloading...';
-
-  if (!url) { responseDiv.textContent = 'Please enter a URL'; responseDiv.className='error'; return; }
-
-  try {
-    const response = await fetch('http://127.0.0.1:5000/download_audio', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ url })
-    });
-
-    if (!response.ok) {
-      const err = await response.json();
-      responseDiv.textContent = err.error || 'Download failed';
-      responseDiv.className='error';
-      return;
-    }
-
-    const blob = await response.blob();
-    const filename = url.split('v=')[1] + '.mp3';
-    const link = document.createElement('a');
-    link.href = window.URL.createObjectURL(blob);
-    link.download = filename;
-    link.click();
-
-    responseDiv.textContent = 'Download started!';
-    responseDiv.className='response';
-  } catch (err) {
-    responseDiv.textContent = err.message;
-    responseDiv.className='error';
-  }
-}
-</script>
-
+    <script>
+        function toggleQualityOptions() {
+            const format = document.querySelector('select[name="format"]').value;
+            const qualityGroup = document.getElementById('quality-group');
+            
+            if (format === 'mp3') {
+                qualityGroup.style.display = 'none';
+            } else {
+                qualityGroup.style.display = 'block';
+            }
+        }
+        
+        // Initialize on page load
+        document.addEventListener('DOMContentLoaded', toggleQualityOptions);
+    </script>
 </body>
 </html>

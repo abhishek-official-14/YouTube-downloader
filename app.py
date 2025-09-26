@@ -1,350 +1,127 @@
-
-# from flask import Flask, render_template, request, jsonify, send_file
-# import yt_dlp
-# import os
-# import uuid
-# import shutil
-
-# app = Flask(__name__)
-# DOWNLOAD_DIR = "downloads"
-# os.makedirs(DOWNLOAD_DIR, exist_ok=True)
-
-# # Explicit ffmpeg directory (Windows)
-# FFMPEG_DIR = r"C:\Users\ASUS\Downloads\ffmpeg\bin"
-
-# def find_downloaded_file(base_name):
-#     """
-#     Find the file(s) in DOWNLOAD_DIR that start with base_name.
-#     Prefer .mp4/.mp3 if present, otherwise return the largest candidate.
-#     """
-#     candidates = [os.path.join(DOWNLOAD_DIR, f) for f in os.listdir(DOWNLOAD_DIR) if f.startswith(base_name)]
-#     if not candidates:
-#         return None
-#     # prefer final extensions
-#     for ext in (".mp4", ".mp3"):
-#         for c in candidates:
-#             if c.lower().endswith(ext):
-#                 return c
-#     # fallback: largest file
-#     return max(candidates, key=os.path.getsize)
-
-
-# # -------- Video + Audio download (MP4) --------
-# @app.route("/download_video", methods=["POST"])
-# def download_video():
-#     data = request.get_json(silent=True) or {}
-#     url = data.get("url")
-#     quality = data.get("quality", "1080")
-
-#     if not url:
-#         return jsonify({"error": "URL required"}), 400
-
-#     base_name = str(uuid.uuid4())
-#     out_template = os.path.join(DOWNLOAD_DIR, base_name + ".%(ext)s")
-
-#     ydl_opts = {
-#         "format": f"bestvideo[height<={quality}]+bestaudio/best[height<={quality}]",
-#         "outtmpl": out_template,
-#         "merge_output_format": "mp4",
-#         "ffmpeg_location": FFMPEG_DIR,  # 🔥 use folder (ffmpeg + ffprobe)
-#     }
-
-#     try:
-#         with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-#             ydl.download([url])
-
-#         final_file = find_downloaded_file(base_name)
-#         if not final_file or not os.path.exists(final_file):
-#             return jsonify({"error": "Download finished but output file not found."}), 500
-
-#         return send_file(final_file, as_attachment=True)
-#     except Exception as e:
-#         return jsonify({"error": str(e)}), 500
-
-
-# # -------- Only Audio download (MP3) --------
-# @app.route("/download_audio", methods=["POST"])
-# def download_audio():
-#     data = request.get_json(silent=True) or {}
-#     url = data.get("url")
-
-#     if not url:
-#         return jsonify({"error": "URL required"}), 400
-
-#     base_name = str(uuid.uuid4())
-#     out_template = os.path.join(DOWNLOAD_DIR, base_name + ".%(ext)s")
-
-#     ydl_opts = {
-#         "format": "bestaudio/best",
-#         "outtmpl": out_template,
-#         "postprocessors": [{
-#             "key": "FFmpegExtractAudio",
-#             "preferredcodec": "mp3",
-#             "preferredquality": "192",
-#         }],
-#         "ffmpeg_location": FFMPEG_DIR,  # 🔥 use folder
-#     }
-
-#     try:
-#         with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-#             ydl.download([url])
-
-#         final_file = find_downloaded_file(base_name)
-#         if not final_file or not os.path.exists(final_file):
-#             return jsonify({"error": "Download finished but output file not found."}), 500
-
-#         return send_file(final_file, as_attachment=True)
-#     except Exception as e:
-#         return jsonify({"error": str(e)}), 500
-
-
-# @app.route("/")
-# def home():
-#     return render_template("index.html")
-
-
-# if __name__ == "__main__":
-#     app.run(debug=True, port=5000)
-
-
-
-
-
-
-
-
-
-
-# from flask import Flask, render_template, request, jsonify, send_file
-# import yt_dlp
-# import os
-# import uuid
-# from io import BytesIO
-# import tempfile
-
-# app = Flask(__name__)
-
-# # Explicit ffmpeg + ffprobe paths (Windows)
-# FFMPEG_EXE = r"C:\Users\ASUS\Downloads\ffmpeg\bin\ffmpeg.exe"
-# FFPROBE_EXE = r"C:\Users\ASUS\Downloads\ffmpeg\bin\ffprobe.exe"
-
-# # -------- Video + Audio download (MP4) --------
-# @app.route("/download_video", methods=["POST"])
-# def download_video():
-#     data = request.get_json(silent=True) or {}
-#     url = data.get("url")
-#     quality = data.get("quality", "1080")
-
-#     if not url:
-#         return jsonify({"error": "URL required"}), 400
-
-#     # Temporary file
-#     with tempfile.NamedTemporaryFile(suffix=".mp4", delete=False) as tmpfile:
-#         out_template = tmpfile.name
-
-#     ydl_opts = {
-#         "format": f"bestvideo[height<={quality}]+bestaudio/best[height<={quality}]",
-#         "outtmpl": out_template,
-#         "merge_output_format": "mp4",
-#         "ffmpeg_location": FFMPEG_EXE,
-#         "ffprobe_location": FFPROBE_EXE,
-#     }
-
-#     try:
-#         with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-#             ydl.download([url])
-
-#         # Load into memory
-#         buffer = BytesIO()
-#         with open(out_template, "rb") as f:
-#             buffer.write(f.read())
-#         buffer.seek(0)
-
-#         # Delete temp file
-#         os.remove(out_template)
-
-#         return send_file(
-#             buffer,
-#             as_attachment=True,
-#             download_name=f"{uuid.uuid4()}.mp4",
-#             mimetype="video/mp4"
-#         )
-#     except Exception as e:
-#         return jsonify({"error": str(e)}), 500
-
-
-# # -------- Only Audio download (MP3) --------
-# @app.route("/download_audio", methods=["POST"])
-# def download_audio():
-#     data = request.get_json(silent=True) or {}
-#     url = data.get("url")
-
-#     if not url:
-#         return jsonify({"error": "URL required"}), 400
-
-#     with tempfile.NamedTemporaryFile(suffix=".mp3", delete=False) as tmpfile:
-#         out_template = tmpfile.name
-
-#     ydl_opts = {
-#         "format": "bestaudio/best",
-#         "outtmpl": out_template,
-#         "postprocessors": [{
-#             "key": "FFmpegExtractAudio",
-#             "preferredcodec": "mp3",
-#             "preferredquality": "192",
-#         }],
-#         "ffmpeg_location": FFMPEG_EXE,
-#         "ffprobe_location": FFPROBE_EXE,
-#     }
-
-#     try:
-#         with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-#             ydl.download([url])
-
-#         # Load into memory
-#         buffer = BytesIO()
-#         with open(out_template, "rb") as f:
-#             buffer.write(f.read())
-#         buffer.seek(0)
-
-#         # Delete temp file
-#         os.remove(out_template)
-
-#         return send_file(
-#             buffer,
-#             as_attachment=True,
-#             download_name=f"{uuid.uuid4()}.mp3",
-#             mimetype="audio/mpeg"
-#         )
-#     except Exception as e:
-#         return jsonify({"error": str(e)}), 500
-
-
-# @app.route("/")
-# def home():
-#     return render_template("index.html")
-
-
-# if __name__ == "__main__":
-#     app.run(debug=True, port=5000)
-
-
-
-
-
-from flask import Flask, render_template, request, jsonify, send_file
+from flask import Flask, render_template, request, send_file, flash, redirect, url_for
 import yt_dlp
-from io import BytesIO
-import uuid
-import tempfile
 import os
+import tempfile
+from urllib.parse import urlparse
 
 app = Flask(__name__)
+app.secret_key = 'your-secret-key-here'  # Change this in production
 
-# -------- Video + Audio download (MP4) --------
-@app.route("/download_video", methods=["POST"])
-def download_video():
-    data = request.get_json(silent=True) or {}
-    url = data.get("url")
-    quality = data.get("quality", "1080")
+# Configuration
+DOWNLOAD_FOLDER = tempfile.gettempdir()
+ALLOWED_EXTENSIONS = {'mp4', 'mp3', 'webm'}
 
-    if not url:
-        return jsonify({"error": "URL required"}), 400
+def is_valid_youtube_url(url):
+    """Validate if the URL is a valid YouTube URL"""
+    parsed = urlparse(url)
+    return parsed.netloc in ['www.youtube.com', 'youtube.com', 'youtu.be']
 
-    # Temporary file
-    with tempfile.NamedTemporaryFile(suffix=".mp4", delete=False) as tmpfile:
-        out_template = tmpfile.name
-
+def get_video_info(url):
+    """Get video information without downloading"""
     ydl_opts = {
-        "format": f"bestvideo[height<={quality}]+bestaudio/best[height<={quality}]",
-        "outtmpl": out_template,
-        "merge_output_format": "mp4",
-        # ffmpeg_location NOT needed, uses system PATH
+        'quiet': True,
+        'no_warnings': True,
     }
-
+    
     try:
         with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-            ydl.download([url])
-
-        # Load into memory
-        buffer = BytesIO()
-        with open(out_template, "rb") as f:
-            buffer.write(f.read())
-        buffer.seek(0)
-
-        # Delete temp file
-        os.remove(out_template)
-
-        return send_file(
-            buffer,
-            as_attachment=True,
-            download_name=f"{uuid.uuid4()}.mp4",
-            mimetype="video/mp4"
-        )
+            info = ydl.extract_info(url, download=False)
+            return {
+                'title': info.get('title', 'Unknown'),
+                'duration': info.get('duration', 0),
+                'thumbnail': info.get('thumbnail', ''),
+                'uploader': info.get('uploader', 'Unknown'),
+                'view_count': info.get('view_count', 0),
+                'formats': info.get('formats', [])
+            }
     except Exception as e:
-        return jsonify({"error": str(e)}), 500
+        return None
 
-# -------- Only Audio download (MP3) --------
-@app.route("/download_audio", methods=["POST"])
-def download_audio():
-    FFMPEG_EXE = r"C:\Users\ASUS\Downloads\ffmpeg\bin\ffmpeg.exe"
-    FFPROBE_EXE = r"C:\Users\ASUS\Downloads\ffmpeg\bin\ffprobe.exe"
+@app.route('/')
+def index():
+    return render_template('index.html')
 
-
-    data = request.get_json(silent=True) or {}
-    url = data.get("url")
-
+@app.route('/get_info', methods=['POST'])
+def get_info():
+    url = request.form.get('url')
+    
     if not url:
-        return jsonify({"error": "URL required"}), 400
+        flash('Please enter a YouTube URL', 'error')
+        return redirect(url_for('index'))
+    
+    if not is_valid_youtube_url(url):
+        flash('Please enter a valid YouTube URL', 'error')
+        return redirect(url_for('index'))
+    
+    video_info = get_video_info(url)
+    
+    if not video_info:
+        flash('Error fetching video information. Please check the URL.', 'error')
+        return redirect(url_for('index'))
+    
+    return render_template('index.html', video_info=video_info, url=url)
 
-    # Temporary file
-    with tempfile.NamedTemporaryFile(suffix=".mp3", delete=False) as tmpfile:
-        out_template = tmpfile.name
-
-    ydl_opts = {
-        "format": "bestaudio/best",
-        "outtmpl": out_template,
-        "postprocessors": [{
-            "key": "FFmpegExtractAudio",
-            "preferredcodec": "mp3",
-            "preferredquality": "192",
-        }],
-        # ffmpeg_location NOT needed, uses system PATH
-        "ffmpeg_location": FFMPEG_EXE,
-        "ffprobe_location": FFPROBE_EXE,
-
-    }
-
+@app.route('/download', methods=['POST'])
+def download():
+    url = request.form.get('url')
+    format_type = request.form.get('format', 'mp4')
+    quality = request.form.get('quality', 'best')
+    
+    if not url or not is_valid_youtube_url(url):
+        flash('Invalid YouTube URL', 'error')
+        return redirect(url_for('index'))
+    
     try:
+        # Configure download options
+        ydl_opts = {
+            'outtmpl': os.path.join(DOWNLOAD_FOLDER, '%(title)s.%(ext)s'),
+            'quiet': False,
+        }
+        
+        if format_type == 'mp3':
+            ydl_opts.update({
+                'format': 'bestaudio/best',
+                'postprocessors': [{
+                    'key': 'FFmpegExtractAudio',
+                    'preferredcodec': 'mp3',
+                    'preferredquality': '192',
+                }],
+            })
+        else:
+            if quality == 'best':
+                ydl_opts['format'] = 'best'
+            elif quality == 'worst':
+                ydl_opts['format'] = 'worst'
+            else:
+                ydl_opts['format'] = f'best[height<={quality}]'
+        
+        # Download the video/audio
         with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-            ydl.download([url])
-
-        # Load into memory
-        buffer = BytesIO()
-        with open(out_template, "rb") as f:
-            buffer.write(f.read())
-        buffer.seek(0)
-
-        # Delete temp file
-        os.remove(out_template)
-
-        return send_file(
-            buffer,
-            as_attachment=True,
-            download_name=f"{uuid.uuid4()}.mp3",
-            mimetype="audio/mpeg"
-        )
+            info = ydl.extract_info(url, download=True)
+            filename = ydl.prepare_filename(info)
+            
+            if format_type == 'mp3':
+                filename = filename.replace('.webm', '.mp3').replace('.mp4', '.mp3')
+            
+            # Send the file to user
+            return send_file(
+                filename,
+                as_attachment=True,
+                download_name=os.path.basename(filename),
+                mimetype='audio/mpeg' if format_type == 'mp3' else 'video/mp4'
+            )
+    
     except Exception as e:
-        return jsonify({"error": str(e)}), 500
+        flash(f'Error downloading video: {str(e)}', 'error')
+        return redirect(url_for('index'))
 
-# -------- Home Route --------
-@app.route("/")
-def home():
-    return render_template("index.html")
+@app.errorhandler(404)
+def not_found(error):
+    return render_template('404.html'), 404
 
-if __name__ == "__main__":
-    app.run(debug=True, port=5000)
+@app.errorhandler(500)
+def internal_error(error):
+    return render_template('500.html'), 500
 
-
-
-
+if __name__ == '__main__':
+    app.run(debug=True, host='0.0.0.0', port=5000)
